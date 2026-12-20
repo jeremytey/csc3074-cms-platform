@@ -1,12 +1,12 @@
 import dotenv from "dotenv";
 import { ConfigError, loadConfig } from "./config";
+import type { Config } from "./config";
 import { createApp } from "./app";
 import { logger } from "./logger";
 
-// Load .env for local development. Variables already set in the environment win.
 dotenv.config({ quiet: true });
 
-let config;
+let config: Config;
 try {
   config = loadConfig();
 } catch (err) {
@@ -22,13 +22,13 @@ try {
 
 if (config.cookieSecureWarning) {
   logger.warn("COOKIE_SECURE_DISABLED", {
-    message: "COOKIE_SECURE=false in production: cookies are sent without the Secure flag",
+    message: "COOKIE_SECURE=false in production, cookies are sent without the Secure flag",
   });
 }
 
 const app = createApp(config);
 
-// Express listens on loopback only. Nginx (same machine) is the public entry point.
+// loopback only, Nginx on the same machine is the public entry point
 const server = app.listen(config.port, "127.0.0.1", () => {
   logger.info("server_started", { port: config.port, env: config.nodeEnv });
 });

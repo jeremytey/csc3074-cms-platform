@@ -1,4 +1,4 @@
-# Secrets and local config (real values never go in Git)
+# Secrets and local config 
 .env
 .env.*
 !.env.example

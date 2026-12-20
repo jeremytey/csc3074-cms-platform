@@ -1,7 +1,3 @@
-# Local development only: PostgreSQL 16 and MinIO (S3-compatible).
-# Credentials come from your .env file (ignored by Git). Nothing secret is written here.
-# Ports are bound to 127.0.0.1 so they are not reachable from other machines.
-
 services:
   postgres:
     image: postgres:16-alpine

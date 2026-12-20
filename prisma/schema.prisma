@@ -1,0 +1,65 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  files  File[]
+  shares FileShare[]
+
+  @@map("users")
+}
+
+model File {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  originalName String   @map("original_name")
+  contentType  String   @map("content_type")
+  s3Key        String   @unique @map("s3_key")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  versions FileVersion[]
+  shares   FileShare[]
+
+  @@index([userId])
+  @@map("files")
+}
+
+model FileVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  fileId      String   @map("file_id") @db.Uuid
+  versionNo   Int      @map("version_no")
+  s3VersionId String   @map("s3_version_id")
+  sizeBytes   BigInt   @map("size_bytes")
+  uploadedAt  DateTime @default(now()) @map("uploaded_at")
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, versionNo])
+  @@map("file_versions")
+}
+
+model FileShare {
+  id               String   @id @default(uuid()) @db.Uuid
+  fileId           String   @map("file_id") @db.Uuid
+  sharedWithUserId String   @map("shared_with_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  file           File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  sharedWithUser User @relation(fields: [sharedWithUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, sharedWithUserId])
+  @@index([sharedWithUserId])
+  @@map("file_shares")
+}

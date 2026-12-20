@@ -2,8 +2,6 @@ import os from "node:os";
 
 type Level = "info" | "warn" | "error";
 
-// One JSON line per event, written to stdout (systemd / CloudWatch pick it up).
-// Callers pass selected fields only. Never pass passwords, tokens, cookies or DATABASE_URL.
 function write(level: Level, event: string, fields: Record<string, unknown> = {}): void {
   const line = {
     time: new Date().toISOString(),
