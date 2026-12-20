@@ -1,0 +1,35 @@
+{
+  "name": "csc3074-cms-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CSC3074 Content Management & Sharing Platform",
+  "main": "dist/server.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1194.0",
+    "@aws-sdk/s3-request-presigner": "3.1194.0",
+    "bcryptjs": "3.0.3",
+    "cookie-parser": "1.4.7",
+    "dotenv": "18.0.10",
+    "express": "4.22.3",
+    "express-rate-limit": "8.7.6",
+    "jsonwebtoken": "9.0.3",
+    "multer": "2.5.0"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "1.4.10",
+    "@types/express": "4.17.25",
+    "@types/jsonwebtoken": "9.0.10",
+    "@types/multer": "2.3.0",
+    "@types/node": "24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  }
+}

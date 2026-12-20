@@ -1,0 +1,36 @@
+# Secrets and local config (real values never go in Git)
+.env
+.env.*
+!.env.example
+
+# Tool folders
+.claude/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Logs and temp files
+*.log
+logs/
+tmp/
+
+# Local data folders (Docker)
+pgdata/
+postgres-data/
+minio-data/
+.docker/
+
+# Keys and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials
+.aws/
+
+# Misc
+*.sqlite
+.DS_Store
