@@ -28,7 +28,7 @@ function cleanupSignal(): AbortSignal {
   return AbortSignal.timeout(S3_CLEANUP_TIMEOUT_MS);
 }
 
-async function removeVersion(storage: Storage, fileId: string, key: string, versionId: string): Promise<void> {
+export async function removeVersion(storage: Storage, fileId: string, key: string, versionId: string): Promise<void> {
   try {
     await storage.deleteVersion(key, versionId, cleanupSignal());
   } catch (err) {
@@ -48,62 +48,76 @@ async function removeAllVersionsOfNewKey(storage: Storage, fileId: string, key: 
   }
 }
 
-async function cleanupBadVersionId(storage: Storage, fileId: string, key: string, versionId: unknown): Promise<void> {
-  logger.error("VERSION_ID_INVALID", { fileId, key, returned: versionId === undefined ? "undefined" : String(versionId) });
-  if (typeof versionId === "string" && versionId.trim() === "null") {
-    await removeVersion(storage, fileId, key, "null");
-  } else {
-    await removeAllVersionsOfNewKey(storage, fileId, key);
-  }
-}
-
-// the commit failed after S3 had the object: delete it only if RDS says the row is really not there
-async function cleanupAfterFailedCommit(storage: Storage, fileId: string, key: string, versionId: string): Promise<void> {
+// the commit reported an error, but it may still have worked, so ask RDS before deleting anything
+export async function resolveFailedCommit(
+  storage: Storage,
+  fileId: string,
+  key: string,
+  versionId: string,
+): Promise<"committed" | "removed"> {
   let committed: boolean;
   try {
     committed = (await prisma.fileVersion.findFirst({ where: { fileId, s3VersionId: versionId } })) !== null;
   } catch {
     logger.error("ORPHAN_OR_UNKNOWN_S3_VERSION", { fileId, key, versionId });
-    return;
+    throw new AppError(500, "CLEANUP_FAILED", STORE_FAILED);
   }
-  if (committed) return;
+  if (committed) return "committed";
+  await removeVersion(storage, fileId, key, versionId);
+  return "removed";
+}
+
+export async function putCheckedVersion(
+  storage: Storage,
+  fileId: string,
+  key: string,
+  upload: { tempPath: string; contentType: string },
+  firstUpload: boolean,
+): Promise<string> {
+  const deadline = AbortSignal.timeout(S3_DEADLINE_MS);
+
+  const versioning = await storage.checkVersioning(deadline);
+  if (!versioning.ok) {
+    logger.error("STORAGE_NOT_READY", { bucket: storage.bucket, status: versioning.status, fileId });
+    throw new AppError(503, "STORAGE_NOT_READY", "File storage is not ready. Please try again later.");
+  }
+
+  const body = await readFile(upload.tempPath);
+  let versionId: unknown;
   try {
-    await storage.deleteVersion(key, versionId, cleanupSignal());
+    versionId = await storage.putObject(key, body, upload.contentType, deadline);
   } catch (err) {
-    logger.error("ORPHAN_S3_VERSION", { fileId, key, versionId, ...awsErrorFields(err) });
+    logger.error("s3_put_failed", { fileId, key, ...awsErrorFields(err) });
+    if (firstUpload) await removeAllVersionsOfNewKey(storage, fileId, key);
+    else logger.error("ORPHAN_S3_OBJECT_UNKNOWN_VERSION", { fileId, key });
+    throw new AppError(502, "STORAGE_ERROR", STORE_FAILED);
   }
+
+  if (!isValidVersionId(versionId)) {
+    logger.error("VERSION_ID_INVALID", { fileId, key, returned: versionId === undefined ? "undefined" : String(versionId) });
+    if (typeof versionId === "string" && versionId.trim() === "null") {
+      await removeVersion(storage, fileId, key, "null");
+    } else if (firstUpload) {
+      await removeAllVersionsOfNewKey(storage, fileId, key);
+    } else {
+      // older versions share this key, so there is no safe way to guess which one is new
+      logger.error("ORPHAN_S3_OBJECT_UNKNOWN_VERSION", { fileId, key });
+    }
+    throw new AppError(500, "VERSION_ID_INVALID", STORE_FAILED);
+  }
+  return versionId;
 }
 
 export async function uploadFirstFile(storage: Storage, input: NewUpload) {
   // the id must exist before the lock, because the lock key is built from it
   const fileId = randomUUID();
   const key = `uploads/${input.userId}/${fileId}`;
+  const result = { id: fileId, originalName: input.originalName, contentType: input.contentType, versionNo: 1, sizeBytes: input.sizeBytes };
   const written: { versionId: string | null } = { versionId: null };
 
   try {
     return await withFileLock(fileId, async (tx) => {
-      const deadline = AbortSignal.timeout(S3_DEADLINE_MS);
-
-      const versioning = await storage.checkVersioning(deadline);
-      if (!versioning.ok) {
-        logger.error("STORAGE_NOT_READY", { bucket: storage.bucket, status: versioning.status, fileId });
-        throw new AppError(503, "STORAGE_NOT_READY", "File storage is not ready. Please try again later.");
-      }
-
-      const body = await readFile(input.tempPath);
-      let versionId: unknown;
-      try {
-        versionId = await storage.putObject(key, body, input.contentType, deadline);
-      } catch (err) {
-        logger.error("s3_put_failed", { fileId, key, ...awsErrorFields(err) });
-        await removeAllVersionsOfNewKey(storage, fileId, key);
-        throw new AppError(502, "STORAGE_ERROR", STORE_FAILED);
-      }
-
-      if (!isValidVersionId(versionId)) {
-        await cleanupBadVersionId(storage, fileId, key, versionId);
-        throw new AppError(500, "VERSION_ID_INVALID", STORE_FAILED);
-      }
+      const versionId = await putCheckedVersion(storage, fileId, key, input, true);
 
       written.versionId = versionId;
       try {
@@ -123,11 +137,12 @@ export async function uploadFirstFile(storage: Storage, input: NewUpload) {
         await removeVersion(storage, fileId, key, versionId);
         throw err;
       }
-
-      return { id: fileId, originalName: input.originalName, contentType: input.contentType, versionNo: 1, sizeBytes: input.sizeBytes };
+      return result;
     });
   } catch (err) {
-    if (written.versionId !== null) await cleanupAfterFailedCommit(storage, fileId, key, written.versionId);
+    if (written.versionId !== null && (await resolveFailedCommit(storage, fileId, key, written.versionId)) === "committed") {
+      return result;
+    }
     throw err;
   }
 }
