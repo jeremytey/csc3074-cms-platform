@@ -13,16 +13,9 @@ const single = multer({
 
 export function uploadFile(req: Request, res: Response, next: NextFunction): void {
   single(req, res, (err: unknown) => {
-    if (!err) {
-      next();
-      return;
-    }
-    if (err instanceof multer.MulterError) {
-      if (err.code === "LIMIT_FILE_SIZE") {
-        next(new AppError(413, "FILE_TOO_LARGE", "The file is larger than 10 MB"));
-        return;
-      }
-      next(new AppError(400, "BAD_UPLOAD", "Please send exactly one file in the field named file"));
+    // the form parser throws plain errors for a cut-off or malformed body, system errors have a code
+    if (err instanceof Error && !(err instanceof multer.MulterError) && (err as { code?: unknown }).code === undefined) {
+      next(new AppError(400, "BAD_UPLOAD", "The upload was cut off or badly formed. Please try again."));
       return;
     }
     next(err);
