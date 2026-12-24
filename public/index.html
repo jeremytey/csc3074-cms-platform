@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CMS Platform - Log in</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="login">
+  <header class="topbar">
+    <span class="brand">CMS Platform</span>
+  </header>
+
+  <main class="narrow">
+    <section class="card">
+      <h1 id="form-title">Log in</h1>
+      <form id="auth-form" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" required>
+        <p class="hint" id="password-hint" hidden>8 to 72 characters.</p>
+
+        <button type="submit" id="submit-btn">Log in</button>
+      </form>
+      <p class="message" id="message" role="alert"></p>
+      <p class="switch">
+        <span id="switch-text">No account yet?</span>
+        <button type="button" class="link" id="switch-btn">Sign up</button>
+      </p>
+    </section>
+  </main>
+</body>
+</html>

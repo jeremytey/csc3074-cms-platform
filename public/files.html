@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CMS Platform - Files</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="files">
+  <header class="topbar">
+    <a class="brand" href="files.html">CMS Platform</a>
+    <button type="button" class="secondary" id="logout-btn">Log out</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Upload a file</h2>
+      <form id="upload-form" class="row">
+        <input id="upload-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
+        <button type="submit" id="upload-btn">Upload</button>
+      </form>
+      <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>
+      <p class="message" id="upload-message" role="alert"></p>
+    </section>
+
+    <section class="card">
+      <form id="search-form" class="row">
+        <input id="search-input" type="search" maxlength="100" placeholder="Search file names">
+        <button type="submit">Search</button>
+        <button type="button" class="secondary" id="clear-search" hidden>Clear</button>
+      </form>
+
+      <nav class="tabs" id="tabs">
+        <button type="button" class="tab active" data-tab="mine">My files</button>
+        <button type="button" class="tab" data-tab="shared">Shared with me</button>
+      </nav>
+
+      <h2 id="list-title" hidden>Search results</h2>
+      <p class="message" id="list-message" role="alert"></p>
+      <table class="list">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Owner</th>
+            <th>Version</th>
+            <th>Size</th>
+            <th>Last updated</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="file-rows"></tbody>
+      </table>
+      <p class="empty" id="empty-text" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

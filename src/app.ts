@@ -1,3 +1,4 @@
+import path from "node:path";
 import express from "express";
 import cookieParser from "cookie-parser";
 import type { Config } from "./config";
@@ -21,8 +22,17 @@ export function createApp(config: Config, storage: Storage) {
   // only Nginx (loopback) and the ALB (VPC range) are trusted, never "true"
   if (config.trustProxy !== "") app.set("trust proxy", config.trustProxy);
 
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    next();
+  });
+
   // before the rate limits, the load balancer checks this often
   app.use(healthRouter);
+
+  // __dirname is src/ under tsx and dist/ after the build, both one level below public/
+  app.use(express.static(path.join(__dirname, "..", "public")));
 
   const limits = createRateLimiters();
   app.use("/api", limits.api);
