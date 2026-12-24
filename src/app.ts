@@ -6,6 +6,9 @@ import { healthRouter } from "./routes/health";
 import { authRouter } from "./routes/auth";
 import { filesRouter } from "./routes/files";
 import { versionsRouter } from "./routes/versions";
+import { sharesRouter } from "./routes/shares";
+import { searchRouter } from "./routes/search";
+import { sharedRouter } from "./routes/shared";
 import { requireAuth } from "./middleware/auth";
 import { errorHandler } from "./middleware/errors";
 
@@ -26,6 +29,9 @@ export function createApp(config: Config, storage: Storage) {
 
   app.use("/api/files", filesRouter(storage));
   app.use("/api/files", versionsRouter(storage));
+  app.use("/api/files", sharesRouter());
+  app.use("/api/search", searchRouter());
+  app.use("/api/shared", sharedRouter());
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
