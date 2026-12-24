@@ -1,0 +1,28 @@
+[Unit]
+Description=CSC3074 CMS Platform (Node.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/cms
+
+# '+' runs the SSM parameter loader as root before dropping to User=ubuntu.
+# Leading '-' on EnvironmentFile allows ExecStartPre to create /run/cms/app.env
+# first; systemd then re-reads it cleanly before spawning ExecStart.
+ExecStartPre=+/usr/local/bin/load-cms-env.sh
+EnvironmentFile=-/run/cms/app.env
+
+ExecStart=/usr/bin/node /opt/cms/dist/server.js
+Restart=always
+RestartSec=3
+
+# JSON application logs go to stdout/stderr -> systemd journald -> CloudWatch Agent
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cms
+
+[Install]
+WantedBy=multi-user.target
