@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "setup:local": "tsx scripts/setup-local.ts",
+    "demo:lock": "tsx scripts/lock-demo.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1194.0",
