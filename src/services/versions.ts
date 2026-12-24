@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../db";
 import { logger } from "../logger";
 import { AppError } from "../middleware/errors";
@@ -49,7 +50,13 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function attemptNewVersion(storage: Storage, input: NewVersionUpload, attempt: number, hooks: VersionTestHooks) {
+async function attemptNewVersion(
+  storage: Storage,
+  input: NewVersionUpload,
+  attempt: number,
+  hooks: VersionTestHooks,
+  db: PrismaClient,
+) {
   const written: { versionId: string | null; key: string; versionNo: number } = { versionId: null, key: "", versionNo: 0 };
 
   try {
@@ -81,22 +88,27 @@ async function attemptNewVersion(storage: Storage, input: NewVersionUpload, atte
 
       await hooks.beforeCommit?.(attempt);
       return { id: file.id, versionNo: written.versionNo, sizeBytes: input.sizeBytes };
-    });
+    }, db);
     await hooks.afterCommit?.(attempt);
     return result;
   } catch (err) {
     if (written.versionId !== null) {
-      const outcome = await resolveFailedCommit(storage, input.fileId, written.key, written.versionId);
+      const outcome = await resolveFailedCommit(storage, input.fileId, written.key, written.versionId, db);
       if (outcome === "committed") return { id: input.fileId, versionNo: written.versionNo, sizeBytes: input.sizeBytes };
     }
     throw err;
   }
 }
 
-export async function uploadNewVersion(storage: Storage, input: NewVersionUpload, hooks: VersionTestHooks = {}) {
+export async function uploadNewVersion(
+  storage: Storage,
+  input: NewVersionUpload,
+  hooks: VersionTestHooks = {},
+  db: PrismaClient = prisma,
+) {
   for (let attempt = 1; ; attempt++) {
     try {
-      const result = await attemptNewVersion(storage, input, attempt, hooks);
+      const result = await attemptNewVersion(storage, input, attempt, hooks, db);
       return { ...result, attempts: attempt };
     } catch (err) {
       // a failed cleanup is an AppError, so it never reaches the retry below
