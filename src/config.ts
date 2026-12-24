@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 export interface Config {
   nodeEnv: "development" | "production";
   isProduction: boolean;
@@ -22,6 +24,15 @@ export class ConfigError extends Error {
 }
 
 type Env = Record<string, string | undefined>;
+
+function isProxyEntry(entry: string): boolean {
+  if (entry === "loopback" || entry === "linklocal" || entry === "uniquelocal") return true;
+  const [ip, bits, extra] = entry.split("/");
+  const version = isIP(ip);
+  if (version === 0 || extra !== undefined) return false;
+  if (bits === undefined) return true;
+  return /^[0-9]{1,3}$/.test(bits) && Number(bits) <= (version === 4 ? 32 : 128);
+}
 
 export function loadConfig(env: Env = process.env): Config {
   const problems: string[] = [];
@@ -91,6 +102,14 @@ export function loadConfig(env: Env = process.env): Config {
   const cookieSecure = isProduction ? cookieSetting !== false : cookieSetting === true;
   const cookieSecureWarning = isProduction && !cookieSecure;
 
+  // never "true" or a hop count: then any client could fake its address in X-Forwarded-For
+  const trustProxy = text("TRUST_PROXY");
+  if (trustProxy !== "" && !trustProxy.split(",").every((e) => isProxyEntry(e.trim()))) {
+    fail("TRUST_PROXY", "must list trusted proxies such as loopback,10.0.0.0/16 (true, * or a number are not allowed)");
+  }
+  // behind Nginx an empty list would give every client the same address and one shared rate limit
+  if (isProduction && trustProxy === "") fail("TRUST_PROXY", "must be set in production, for example loopback,10.0.0.0/16");
+
   const allowMissingOrigin = bool("ALLOW_MISSING_ORIGIN") ?? false;
   if (isProduction && allowMissingOrigin) fail("ALLOW_MISSING_ORIGIN", "must not be true in production");
   const testServedByHeader = bool("TEST_SERVED_BY_HEADER") ?? false;
@@ -116,7 +135,7 @@ export function loadConfig(env: Env = process.env): Config {
     allowedOrigins,
     cookieSecure,
     cookieSecureWarning,
-    trustProxy: text("TRUST_PROXY"),
+    trustProxy,
     allowMissingOrigin,
     testServedByHeader,
   };
