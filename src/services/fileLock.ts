@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../db";
 import { AppError } from "../middleware/errors";
 
@@ -43,10 +44,15 @@ function isLockTimeout(err: unknown): boolean {
   );
 }
 
-export async function withFileLock<T>(fileId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+// db is only changed by the concurrency tests, to act as a second instance
+export async function withFileLock<T>(
+  fileId: string,
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  db: PrismaClient = prisma,
+): Promise<T> {
   await takeSlot();
   try {
-    return await prisma.$transaction(
+    return await db.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT set_config('lock_timeout', ${String(LOCK_TIMEOUT_MS)}, true)`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${fileLockKey(fileId)})`;

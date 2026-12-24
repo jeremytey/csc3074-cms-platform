@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@prisma/client";
 import { prisma } from "../db";
 
 export type Access = "owner" | "recipient" | "none";
@@ -8,9 +9,9 @@ export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 
-export async function getAccess(userId: string, fileId: string): Promise<Access> {
+export async function getAccess(userId: string, fileId: string, db: PrismaClient = prisma): Promise<Access> {
   if (!isUuid(fileId)) return "none";
-  const file = await prisma.file.findUnique({
+  const file = await db.file.findUnique({
     where: { id: fileId },
     select: { userId: true, shares: { where: { sharedWithUserId: userId }, select: { id: true } } },
   });

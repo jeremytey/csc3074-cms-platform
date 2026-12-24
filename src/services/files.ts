@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { File, FileVersion, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../db";
 import { logger } from "../logger";
 import { AppError } from "../middleware/errors";
-import { S3_CLEANUP_TIMEOUT_MS, S3_DEADLINE_MS, awsErrorFields, isValidVersionId } from "../s3";
-import type { Storage } from "../s3";
+import {
+  DELETE_BATCH_SIZE,
+  LIST_PAGE_SIZE,
+  S3_CLEANUP_TIMEOUT_MS,
+  S3_DEADLINE_MS,
+  awsErrorFields,
+  isValidVersionId,
+} from "../s3";
+import type { ObjectVersion, Storage } from "../s3";
 import { getAccess, isUuid } from "./access";
 import { withFileLock } from "./fileLock";
 
@@ -54,10 +62,11 @@ export async function resolveFailedCommit(
   fileId: string,
   key: string,
   versionId: string,
+  db: PrismaClient = prisma,
 ): Promise<"committed" | "removed"> {
   let committed: boolean;
   try {
-    committed = (await prisma.fileVersion.findFirst({ where: { fileId, s3VersionId: versionId } })) !== null;
+    committed = (await db.fileVersion.findFirst({ where: { fileId, s3VersionId: versionId } })) !== null;
   } catch {
     logger.error("ORPHAN_OR_UNKNOWN_S3_VERSION", { fileId, key, versionId });
     throw new AppError(500, "CLEANUP_FAILED", STORE_FAILED);
@@ -147,13 +156,10 @@ export async function uploadFirstFile(storage: Storage, input: NewUpload) {
   }
 }
 
-export async function listOwnFiles(userId: string) {
-  const files = await prisma.file.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    include: { versions: { orderBy: { versionNo: "desc" }, take: 1 } },
-  });
-  return files.map((f) => ({
+export const latestVersionOnly = { orderBy: { versionNo: "desc" }, take: 1 } satisfies Prisma.File$versionsArgs;
+
+export function fileSummary(f: File & { versions: FileVersion[] }) {
+  return {
     id: f.id,
     originalName: f.originalName,
     contentType: f.contentType,
@@ -161,7 +167,16 @@ export async function listOwnFiles(userId: string) {
     latestVersion: f.versions[0]?.versionNo ?? null,
     sizeBytes: f.versions[0] ? Number(f.versions[0].sizeBytes) : null,
     updatedAt: f.versions[0]?.uploadedAt ?? f.createdAt,
-  }));
+  };
+}
+
+export async function listOwnFiles(userId: string) {
+  const files = await prisma.file.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    include: { versions: latestVersionOnly },
+  });
+  return files.map(fileSummary);
 }
 
 function contentDisposition(name: string): string {
@@ -203,4 +218,109 @@ export async function getDownloadUrl(storage: Storage, userId: string, fileId: s
 
   const url = await storage.signDownload(file.s3Key, version.s3VersionId, contentDisposition(file.originalName));
   return { url, versionNo: version.versionNo, expiresInSeconds: 60 };
+}
+
+export const DELETE_FAILED =
+  "The delete did not finish. Some versions of this file may no longer be available. Please press Delete again to finish removing it.";
+
+export interface DeleteOptions {
+  pageSize?: number;
+  batchSize?: number;
+  // only passed in by scripts/concurrency-tests.ts, never reachable from HTTP
+  hooks?: {
+    afterList?: () => void | Promise<void>;
+    beforeRdsDelete?: () => void | Promise<void>;
+  };
+}
+
+function deleteIncomplete(status: 500 | 502): AppError {
+  return new AppError(status, "DELETE_INCOMPLETE", DELETE_FAILED);
+}
+
+// S3 is the truth: RDS rows are only removed after S3 is listed again and found empty
+export async function deleteFile(
+  storage: Storage,
+  userId: string,
+  fileId: string,
+  options: DeleteOptions = {},
+  db: PrismaClient = prisma,
+) {
+  const pageSize = options.pageSize ?? LIST_PAGE_SIZE;
+  const batchSize = Math.min(options.batchSize ?? DELETE_BATCH_SIZE, DELETE_BATCH_SIZE);
+  if (!isUuid(fileId) || (await getAccess(userId, fileId, db)) !== "owner") {
+    throw new AppError(404, "NOT_FOUND", "File not found");
+  }
+
+  const progress = { s3Empty: false };
+  try {
+    return await withFileLock(
+      fileId,
+      async (tx) => {
+        const file = await tx.file.findUnique({ where: { id: fileId } });
+        if (!file || file.userId !== userId) throw new AppError(404, "NOT_FOUND", "File not found");
+        const key = file.s3Key;
+        const deadline = AbortSignal.timeout(S3_DEADLINE_MS);
+
+        let entries: ObjectVersion[];
+        try {
+          entries = await storage.listAllVersions(key, deadline, pageSize);
+        } catch (err) {
+          logger.error("DELETE_INCOMPLETE", {
+            step: "list",
+            fileId,
+            key,
+            ...awsErrorFields(err),
+            hint: "s3:ListBucketVersions on the bucket ARN may be missing",
+          });
+          throw deleteIncomplete(502);
+        }
+        await options.hooks?.afterList?.();
+
+        for (let i = 0; i < entries.length; i += batchSize) {
+          const batch = entries.slice(i, i + batchSize);
+          let result;
+          try {
+            result = await storage.deleteBatch(batch, deadline);
+          } catch (err) {
+            logger.error("DELETE_INCOMPLETE", {
+              step: "delete_batch",
+              fileId,
+              key,
+              failedVersionIds: batch.map((b) => b.VersionId),
+              ...awsErrorFields(err),
+            });
+            throw deleteIncomplete(502);
+          }
+          if (result.failed.length > 0) {
+            logger.error("DELETE_INCOMPLETE", { step: "delete_items", fileId, key, failed: result.failed, requestId: result.requestId });
+            throw deleteIncomplete(502);
+          }
+        }
+
+        let left: ObjectVersion[];
+        try {
+          left = await storage.listAllVersions(key, deadline, pageSize);
+        } catch (err) {
+          logger.error("S3_DELETE_NOT_VERIFIED", { fileId, key, ...awsErrorFields(err) });
+          throw deleteIncomplete(502);
+        }
+        if (left.length > 0) {
+          logger.error("S3_DELETE_NOT_VERIFIED", { fileId, key, leftVersionIds: left.map((l) => l.VersionId) });
+          throw deleteIncomplete(502);
+        }
+        progress.s3Empty = true;
+
+        await options.hooks?.beforeRdsDelete?.();
+        await tx.file.delete({ where: { id: fileId } });
+        return { id: fileId, s3VersionsDeleted: entries.length };
+      },
+      db,
+    );
+  } catch (err) {
+    if (progress.s3Empty && !(err instanceof AppError)) {
+      logger.error("PARTIAL_DELETE", { fileId, errorName: (err as { name?: unknown })?.name });
+      throw deleteIncomplete(500);
+    }
+    throw err;
+  }
 }

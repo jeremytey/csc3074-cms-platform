@@ -1,5 +1,6 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetBucketVersioningCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -13,12 +14,18 @@ import type { Config } from "./config";
 export const S3_DEADLINE_MS = 90_000;
 export const S3_CLEANUP_TIMEOUT_MS = 15_000;
 export const LIST_PAGE_SIZE = 1000;
+export const DELETE_BATCH_SIZE = 1000;
 const VERSIONING_CACHE_MS = 5 * 60 * 1000;
 const DOWNLOAD_URL_SECONDS = 60;
 
 export interface ObjectVersion {
   Key: string;
   VersionId: string;
+}
+
+export interface BatchResult {
+  failed: Array<{ versionId: string; code: string }>;
+  requestId?: string;
 }
 
 export type VersioningCheck = { ok: true } | { ok: false; status: string };
@@ -114,6 +121,24 @@ export function createStorage(config: Pick<Config, "awsRegion" | "s3Endpoint" | 
     }
   }
 
+  // a 200 answer can still list per-item errors, so the caller must check failed
+  async function deleteBatch(entries: ObjectVersion[], signal: AbortSignal): Promise<BatchResult> {
+    if (entries.length === 0 || entries.length > DELETE_BATCH_SIZE) {
+      throw new Error(`a batch must hold 1 to ${DELETE_BATCH_SIZE} versions`);
+    }
+    const out = await client.send(
+      new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: entries.map((e) => ({ Key: e.Key, VersionId: e.VersionId })), Quiet: true },
+      }),
+      { abortSignal: signal },
+    );
+    const failed = (out.Errors ?? [])
+      .filter((e) => e.Code !== "NoSuchVersion" && e.Code !== "NoSuchKey")
+      .map((e) => ({ versionId: String(e.VersionId), code: String(e.Code) }));
+    return { failed, requestId: out.$metadata.requestId };
+  }
+
   async function versionExists(key: string, versionId: string): Promise<boolean> {
     try {
       await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key, VersionId: versionId }), {
@@ -136,7 +161,7 @@ export function createStorage(config: Pick<Config, "awsRegion" | "s3Endpoint" | 
     return getSignedUrl(client, command, { expiresIn: DOWNLOAD_URL_SECONDS });
   }
 
-  return { bucket, checkVersioning, putObject, deleteVersion, listAllVersions, versionExists, signDownload };
+  return { bucket, checkVersioning, putObject, deleteVersion, deleteBatch, listAllVersions, versionExists, signDownload };
 }
 
 export type Storage = ReturnType<typeof createStorage>;

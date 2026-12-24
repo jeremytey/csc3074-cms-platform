@@ -5,7 +5,7 @@ import { AppError } from "../middleware/errors";
 import { uploadFile } from "../middleware/upload";
 import type { Storage } from "../s3";
 import { allowedType, hasSignature } from "../services/fileSignature";
-import { cleanFileName, getDownloadUrl, listOwnFiles, uploadFirstFile } from "../services/files";
+import { cleanFileName, deleteFile, getDownloadUrl, listOwnFiles, uploadFirstFile } from "../services/files";
 
 export function filesRouter(storage: Storage): Router {
   const router = Router();
@@ -55,6 +55,16 @@ export function filesRouter(storage: Storage): Router {
       const result = await getDownloadUrl(storage, req.userId!, req.params.id, req.query.version);
       logger.info("download", { userId: req.userId, fileId: req.params.id, versionNo: result.versionNo, ip: req.ip, status: 200 });
       res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete("/:id", async (req, res, next) => {
+    try {
+      const result = await deleteFile(storage, req.userId!, req.params.id);
+      logger.info("delete", { userId: req.userId, fileId: result.id, s3VersionsDeleted: result.s3VersionsDeleted, ip: req.ip, status: 200 });
+      res.status(200).json({ id: result.id, deleted: true });
     } catch (err) {
       next(err);
     }
