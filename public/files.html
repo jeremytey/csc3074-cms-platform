@@ -10,7 +10,13 @@
 <body data-page="files">
   <header class="topbar">
     <a class="brand" href="files.html">CMS Platform</a>
-    <button type="button" class="secondary" id="logout-btn">Log out</button>
+    <div class="account">
+      <span class="chip" id="user-chip" hidden>
+        <span class="chip-letter" id="user-letter" aria-hidden="true"></span>
+        <span class="chip-email" id="user-email"></span>
+      </span>
+      <button type="button" class="secondary" id="logout-btn" data-icon="logout">Log out</button>
+    </div>
   </header>
 
   <main>
@@ -18,7 +24,7 @@
       <h2>Upload a file</h2>
       <form id="upload-form" class="row">
         <input id="upload-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
-        <button type="submit" id="upload-btn">Upload</button>
+        <button type="submit" id="upload-btn" data-icon="upload">Upload</button>
       </form>
       <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>
       <p class="message" id="upload-message" role="alert"></p>

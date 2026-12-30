@@ -10,7 +10,13 @@
 <body data-page="file">
   <header class="topbar">
     <a class="brand" href="files.html">CMS Platform</a>
-    <button type="button" class="secondary" id="logout-btn">Log out</button>
+    <div class="account">
+      <span class="chip" id="user-chip" hidden>
+        <span class="chip-letter" id="user-letter" aria-hidden="true"></span>
+        <span class="chip-email" id="user-email"></span>
+      </span>
+      <button type="button" class="secondary" id="logout-btn" data-icon="logout">Log out</button>
+    </div>
   </header>
 
   <main>
@@ -18,51 +24,70 @@
     <p class="message" id="page-message" role="alert"></p>
 
     <section class="card" id="file-card" hidden>
-      <h1 id="file-name"></h1>
-      <p class="meta" id="file-meta"></p>
+      <div class="file-head">
+        <div class="file-info">
+          <div class="file-title">
+            <span class="type" id="file-type"></span>
+            <h1 id="file-name"></h1>
+          </div>
+          <p class="meta" id="file-meta"></p>
+        </div>
+        <button type="button" id="download-btn" data-icon="download">Download latest</button>
+      </div>
+      <p class="message" id="download-message" role="alert"></p>
 
-      <h2>Version history</h2>
-      <p class="message" id="versions-message" role="alert"></p>
-      <table class="list">
-        <thead>
-          <tr>
-            <th>Version</th>
-            <th>Size</th>
-            <th>Uploaded</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="version-rows"></tbody>
-      </table>
+      <div class="new-version" id="upload-card" hidden>
+        <h2>Upload a new version</h2>
+        <form id="version-form" class="row">
+          <input id="version-input" type="file" name="file" aria-label="New version file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
+          <button type="submit" id="version-btn" data-icon="upload">Upload</button>
+        </form>
+        <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>
+        <p class="message" id="version-message" role="alert"></p>
+      </div>
     </section>
 
-    <section class="card" id="upload-card" hidden>
-      <h2>Upload a new version</h2>
-      <form id="version-form" class="row">
-        <input id="version-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
-        <button type="submit" id="version-btn">Upload</button>
-      </form>
-      <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>
-      <p class="message" id="version-message" role="alert"></p>
-    </section>
+    <div class="columns" id="file-columns" hidden>
+      <section class="card history">
+        <h2>Version history</h2>
+        <p class="message" id="versions-message" role="alert"></p>
+        <table class="list">
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Size</th>
+              <th>Uploaded</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="version-rows"></tbody>
+        </table>
+      </section>
 
-    <section class="card" id="share-card" hidden>
-      <h2>Sharing</h2>
-      <form id="share-form" class="row">
-        <input id="share-email" type="email" placeholder="Email of a registered user" required>
-        <button type="submit">Share</button>
-      </form>
-      <p class="message" id="share-message" role="alert"></p>
-      <ul class="shares" id="share-list"></ul>
-      <p class="empty" id="share-empty" hidden>Not shared with anyone.</p>
-    </section>
+      <div class="side" id="owner-side" hidden>
+        <section class="card" id="share-card" hidden>
+          <div class="card-title">
+            <h2 data-icon="share">Sharing</h2>
+            <span class="badge" id="share-count" hidden></span>
+          </div>
+          <form id="share-form" class="row">
+            <input id="share-email" type="email" aria-label="Email of the person to share with" placeholder="Email of a registered user" required>
+            <button type="submit" data-icon="share">Share</button>
+          </form>
+          <p class="message" id="share-message" role="alert"></p>
+          <h3 id="share-heading" hidden>People with access</h3>
+          <ol class="shares" id="share-list"></ol>
+          <p class="empty" id="share-empty" hidden>Not shared with anyone.</p>
+        </section>
 
-    <section class="card danger" id="delete-card" hidden>
-      <h2>Delete file</h2>
-      <p>This removes every version of the file and all of its shares.</p>
-      <button type="button" class="danger" id="delete-btn">Delete file</button>
-      <p class="message" id="delete-message" role="alert"></p>
-    </section>
+        <section class="card danger" id="delete-card" hidden>
+          <h2>Delete file</h2>
+          <p>This removes every version of the file and all of its shares.</p>
+          <button type="button" class="danger" id="delete-btn" data-icon="trash">Delete file</button>
+          <p class="message" id="delete-message" role="alert"></p>
+        </section>
+      </div>
+    </div>
   </main>
 </body>
 </html>

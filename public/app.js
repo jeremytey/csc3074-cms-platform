@@ -3,6 +3,22 @@
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "jpg", "jpeg", "png"];
 
+const EMAIL_KEY = "cms-email";
+
+const ICONS = {
+  download: ["M12 3v12", "M7 10l5 5 5-5", "M4 20h16"],
+  upload: ["M12 16V4", "M7 9l5-5 5 5", "M4 20h16"],
+  trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v5", "M14 11v5"],
+  share: [
+    "M6 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",
+    "M18 3.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",
+    "M18 15.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",
+    "M8.2 10.8l7.6-3.6",
+    "M8.2 13.2l7.6 3.6",
+  ],
+  logout: ["M10 4H5v16h5", "M15 8l4 4-4 4", "M19 12H9"],
+};
+
 const FALLBACK_MESSAGES = {
   401: "Please log in.",
   403: "This request was blocked because it did not come from this site.",
@@ -62,9 +78,24 @@ function el(tag, text, className) {
   return node;
 }
 
-function button(text, className, onClick) {
+function icon(name) {
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of ICONS[name]) {
+    const path = document.createElementNS(svgNs, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function button(text, className, iconName, onClick) {
   const b = el("button", text, className);
   b.type = "button";
+  b.prepend(icon(iconName));
   b.addEventListener("click", onClick);
   return b;
 }
@@ -99,10 +130,21 @@ function formatDate(value) {
   return Number.isNaN(d.getTime()) ? "-" : d.toLocaleString();
 }
 
+function extensionOf(name) {
+  return name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+}
+
+function showType(node, fileName) {
+  const ext = extensionOf(fileName);
+  const known = ALLOWED_EXTENSIONS.includes(ext);
+  node.textContent = known ? ext.toUpperCase() : "FILE";
+  node.className = known ? `type type-${ext}` : "type";
+}
+
 function checkChosenFile(input) {
   const file = input.files && input.files[0];
   if (!file) return "Please choose a file to upload.";
-  const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+  const ext = extensionOf(file.name);
   if (!ALLOWED_EXTENSIONS.includes(ext)) return "Allowed types are pdf, docx, xlsx, pptx, jpg, jpeg and png.";
   if (file.size > MAX_FILE_BYTES) return "The file is larger than 10 MB.";
   if (file.size === 0) return "The file is empty.";
@@ -124,7 +166,16 @@ async function startDownload(fileId, versionNo) {
   window.location.assign(url.href);
 }
 
-function setupLogout() {
+function setupHeader() {
+  const email = localStorage.getItem(EMAIL_KEY);
+  if (email) {
+    document.getElementById("user-letter").textContent = email[0].toUpperCase();
+    document.getElementById("user-email").textContent = email;
+    const chip = document.getElementById("user-chip");
+    chip.title = email;
+    chip.hidden = false;
+  }
+
   const btn = document.getElementById("logout-btn");
   btn.addEventListener("click", () =>
     whileBusy(btn, async () => {
@@ -133,6 +184,7 @@ function setupLogout() {
       } catch {
         // already logged out or the server is down, either way go back to the login page
       }
+      localStorage.removeItem(EMAIL_KEY);
       window.location.replace("index.html");
     }),
   );
@@ -180,7 +232,8 @@ function initLogin() {
     whileBusy(submit, async () => {
       try {
         if (signingUp) await postJson("/api/auth/signup", credentials);
-        await postJson("/api/auth/login", credentials);
+        const user = await postJson("/api/auth/login", credentials);
+        localStorage.setItem(EMAIL_KEY, user.email);
         window.location.replace("files.html");
       } catch (err) {
         setMessage(message, errorText(err));
@@ -197,7 +250,7 @@ function initLogin() {
 }
 
 function initFiles() {
-  setupLogout();
+  setupHeader();
 
   const uploadForm = document.getElementById("upload-form");
   const uploadInput = document.getElementById("upload-input");
@@ -221,10 +274,18 @@ function initFiles() {
     const nameCell = el("td");
     const link = el("a", file.originalName);
     link.href = `file.html?id=${encodeURIComponent(file.id)}`;
-    nameCell.append(link);
+    const type = el("span");
+    showType(type, file.originalName);
+    const name = el("div", null, "file-name");
+    name.append(type, link);
+    nameCell.append(name);
+
+    tr.addEventListener("click", (event) => {
+      if (!event.target.closest("a, .actions")) window.location.assign(link.href);
+    });
 
     const actions = el("td", null, "actions");
-    const dl = button("Download", "secondary", () =>
+    const dl = button("Download", "secondary", "download", () =>
       whileBusy(dl, async () => {
         setMessage(listMessage, "");
         try {
@@ -335,12 +396,16 @@ function initFiles() {
 }
 
 async function initFile() {
-  setupLogout();
+  setupHeader();
 
   const pageMessage = document.getElementById("page-message");
   const fileCard = document.getElementById("file-card");
   const fileName = document.getElementById("file-name");
   const fileMeta = document.getElementById("file-meta");
+  const downloadBtn = document.getElementById("download-btn");
+  const downloadMessage = document.getElementById("download-message");
+  const fileColumns = document.getElementById("file-columns");
+  const ownerSide = document.getElementById("owner-side");
   const versionsMessage = document.getElementById("versions-message");
   const versionRows = document.getElementById("version-rows");
   const uploadCard = document.getElementById("upload-card");
@@ -354,6 +419,8 @@ async function initFile() {
   const shareMessage = document.getElementById("share-message");
   const shareList = document.getElementById("share-list");
   const shareEmpty = document.getElementById("share-empty");
+  const shareCount = document.getElementById("share-count");
+  const shareHeading = document.getElementById("share-heading");
   const deleteCard = document.getElementById("delete-card");
   const deleteBtn = document.getElementById("delete-btn");
   const deleteMessage = document.getElementById("delete-message");
@@ -380,8 +447,30 @@ async function initFile() {
 
   document.title = `CMS Platform - ${file.originalName}`;
   fileName.textContent = file.originalName;
-  fileMeta.textContent = isOwner ? "You own this file." : `Shared with you by ${file.ownerEmail}. You can view versions and download.`;
+  showType(document.getElementById("file-type"), file.originalName);
+  showMeta(file.latestVersion, file.sizeBytes, file.updatedAt);
   fileCard.hidden = false;
+  fileColumns.hidden = false;
+
+  function showMeta(versionNo, sizeBytes, updatedAt) {
+    fileMeta.replaceChildren(
+      el("span", `Owner: ${isOwner ? "You" : file.ownerEmail}`),
+      el("span", `Latest version: ${versionNo ? `v${versionNo}` : "-"}`),
+      el("span", `Size: ${formatSize(sizeBytes)}`),
+      el("span", `Updated: ${formatDate(updatedAt)}`),
+    );
+  }
+
+  downloadBtn.addEventListener("click", () =>
+    whileBusy(downloadBtn, async () => {
+      setMessage(downloadMessage, "");
+      try {
+        await startDownload(fileId);
+      } catch (err) {
+        setMessage(downloadMessage, errorText(err));
+      }
+    }),
+  );
 
   async function loadVersions() {
     setMessage(versionsMessage, "");
@@ -394,6 +483,8 @@ async function initFile() {
       return;
     }
 
+    if (versions.length > 0) showMeta(versions[0].versionNo, versions[0].sizeBytes, versions[0].uploadedAt);
+
     versionRows.replaceChildren(
       ...versions.map((v, i) => {
         const tr = el("tr");
@@ -401,7 +492,7 @@ async function initFile() {
         if (i === 0) label.append(" ", el("span", "latest", "badge"));
 
         const actions = el("td", null, "actions");
-        const dl = button("Download", "secondary", () =>
+        const dl = button("Download", "secondary", "download", () =>
           whileBusy(dl, async () => {
             setMessage(versionsMessage, "");
             try {
@@ -426,14 +517,16 @@ async function initFile() {
     } catch (err) {
       shareList.replaceChildren();
       shareEmpty.hidden = true;
+      shareCount.hidden = true;
+      shareHeading.hidden = true;
       setMessage(shareMessage, errorText(err));
       return;
     }
 
     shareList.replaceChildren(
-      ...shares.map((s) => {
+      ...shares.map((s, i) => {
         const li = el("li");
-        const remove = button("Remove", "secondary", () =>
+        const remove = button(null, "icon-only", "trash", () =>
           whileBusy(remove, async () => {
             try {
               await api(`/api/files/${encodeURIComponent(fileId)}/shares/${encodeURIComponent(s.userId)}`, { method: "DELETE" });
@@ -444,17 +537,26 @@ async function initFile() {
             }
           }),
         );
-        li.append(el("span", s.email), remove);
+        remove.title = `Remove access for ${s.email}`;
+        remove.setAttribute("aria-label", remove.title);
+
+        const person = el("div", null, "person");
+        person.append(el("span", s.email, "person-email"), el("span", "Can view and download", "person-access"));
+        li.append(el("span", i + 1, "number"), person, remove);
         return li;
       }),
     );
     shareEmpty.hidden = shares.length > 0;
+    shareHeading.hidden = shares.length === 0;
+    shareCount.textContent = shares.length === 1 ? "1 person" : `${shares.length} people`;
+    shareCount.hidden = false;
   }
 
   await loadVersions();
   if (!isOwner) return;
 
   uploadCard.hidden = false;
+  ownerSide.hidden = false;
   shareCard.hidden = false;
   deleteCard.hidden = false;
   await loadShares();
@@ -515,6 +617,8 @@ async function initFile() {
     });
   });
 }
+
+for (const node of document.querySelectorAll("[data-icon]")) node.prepend(icon(node.dataset.icon));
 
 const pages = { login: initLogin, files: initFiles, file: initFile };
 const start = pages[document.body.dataset.page];

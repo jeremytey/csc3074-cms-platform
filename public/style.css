@@ -35,6 +35,7 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   padding: 0.75rem 1.5rem;
   background: #1f2933;
   color: #fff;
@@ -44,10 +45,50 @@ h2 {
   font-weight: 600;
   color: #fff;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.account button {
+  flex-shrink: 0;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: 999px;
+  background: #3b4754;
+  font-size: 0.9rem;
+}
+
+.chip-letter {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #1d4ed8;
+  font-weight: 600;
+  line-height: 1.75rem;
+  text-align: center;
+}
+
+.chip-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 main {
-  max-width: 960px;
+  max-width: 1080px;
   margin: 1.5rem auto;
   padding: 0 1rem;
 }
@@ -90,6 +131,10 @@ input[type="file"] {
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   font: inherit;
   padding: 0.45rem 0.9rem;
   border: 1px solid #1d4ed8;
@@ -118,6 +163,29 @@ button.secondary {
 button.danger {
   background: #b91c1c;
   border-color: #b91c1c;
+}
+
+button.icon-only {
+  flex-shrink: 0;
+  padding: 0.4rem;
+  border-color: transparent;
+  background: none;
+  color: #b91c1c;
+}
+
+button.icon-only:hover {
+  background: #fdecec;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 button.link {
@@ -229,9 +297,144 @@ table.list td:first-child {
   overflow-wrap: anywhere;
 }
 
-td.actions {
+table.list td.actions {
   text-align: right;
   white-space: nowrap;
+}
+
+#file-rows td:nth-child(n + 3) {
+  white-space: nowrap;
+}
+
+#file-rows tr {
+  cursor: pointer;
+}
+
+#file-rows tr:hover {
+  background: #eff4ff;
+}
+
+.file-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.file-name a {
+  font-weight: 700;
+}
+
+.type {
+  flex-shrink: 0;
+  min-width: 3rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  background: #e5e7eb;
+  color: #374151;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.type-pdf {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.type-docx {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.type-xlsx {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.type-pptx {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.type-jpg,
+.type-jpeg,
+.type-png {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.file-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.file-head button {
+  flex-shrink: 0;
+}
+
+.file-info {
+  min-width: 0;
+}
+
+.file-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.file-title h1 {
+  min-width: 0;
+  margin: 0;
+}
+
+#file-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.new-version {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #dde1e6;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.history {
+  flex: 5;
+  min-width: 0;
+}
+
+.side {
+  flex: 3;
+  min-width: 0;
+}
+
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.card-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+h3 {
+  font-size: 0.9rem;
+  margin: 1rem 0 0;
 }
 
 .badge {
@@ -242,18 +445,95 @@ td.actions {
   color: #1d4ed8;
 }
 
-ul.shares {
+.shares {
   list-style: none;
   padding: 0;
-  margin: 0.75rem 0 0;
+  margin: 0.25rem 0 0;
 }
 
-ul.shares li {
+.shares li {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
   border-bottom: 1px solid #eef0f2;
+}
+
+.shares li:last-child {
+  border-bottom: none;
+}
+
+.number {
+  flex-shrink: 0;
+  min-width: 1.5rem;
+  color: #616e7c;
+  text-align: center;
+}
+
+.person {
+  flex: 1;
+  min-width: 0;
+}
+
+.person-email,
+.person-access {
+  display: block;
   overflow-wrap: anywhere;
+}
+
+.person-email {
+  font-weight: 500;
+}
+
+.person-access {
+  color: #616e7c;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding: 0.75rem 1rem;
+  }
+
+  .file-head,
+  .columns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .columns {
+    gap: 0;
+  }
+
+  table.list,
+  table.list tbody {
+    display: block;
+  }
+
+  table.list thead {
+    display: none;
+  }
+
+  table.list tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 0.75rem 0.25rem;
+    border-bottom: 1px solid #eef0f2;
+  }
+
+  table.list td {
+    padding: 0;
+    border-bottom: none;
+    overflow-wrap: anywhere;
+  }
+
+  #file-rows td:first-child {
+    width: 100%;
+  }
+
+  td.actions {
+    margin-left: auto;
+  }
 }
