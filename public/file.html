@@ -38,8 +38,12 @@
 
       <div class="new-version" id="upload-card" hidden>
         <h2>Upload a new version</h2>
-        <form id="version-form" class="row">
-          <input id="version-input" type="file" name="file" aria-label="New version file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
+        <form id="version-form" class="row upload-row">
+          <div class="picker">
+            <input id="version-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
+            <label for="version-input" data-icon="file">Choose file</label>
+          </div>
+          <span class="picker-name">No file chosen</span>
           <button type="submit" id="version-btn" data-icon="upload">Upload</button>
         </form>
         <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>

@@ -22,8 +22,12 @@
   <main>
     <section class="card">
       <h2>Upload a file</h2>
-      <form id="upload-form" class="row">
-        <input id="upload-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
+      <form id="upload-form" class="row upload-row">
+        <div class="picker">
+          <input id="upload-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
+          <label for="upload-input" data-icon="file">Choose file</label>
+        </div>
+        <span class="picker-name">No file chosen</span>
         <button type="submit" id="upload-btn" data-icon="upload">Upload</button>
       </form>
       <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>

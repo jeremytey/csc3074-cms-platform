@@ -6,6 +6,7 @@ const ALLOWED_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "jpg", "jpeg", "png"]
 const EMAIL_KEY = "cms-email";
 
 const ICONS = {
+  file: ["M6 3h8l5 5v13H6z", "M14 3v5h5"],
   download: ["M12 3v12", "M7 10l5 5 5-5", "M4 20h16"],
   upload: ["M12 16V4", "M7 9l5-5 5 5", "M4 20h16"],
   trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v5", "M14 11v5"],
@@ -149,6 +150,12 @@ function checkChosenFile(input) {
   if (file.size > MAX_FILE_BYTES) return "The file is larger than 10 MB.";
   if (file.size === 0) return "The file is empty.";
   return null;
+}
+
+function showChosenFile(input) {
+  const name = input.form.querySelector(".picker-name");
+  name.textContent = input.files.length > 0 ? input.files[0].name : "No file chosen";
+  name.title = input.files.length > 0 ? input.files[0].name : "";
 }
 
 function fileForm(input) {
@@ -369,6 +376,8 @@ function initFiles() {
     loadList();
   });
 
+  uploadInput.addEventListener("change", () => showChosenFile(uploadInput));
+
   uploadForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const problem = checkChosenFile(uploadInput);
@@ -382,6 +391,7 @@ function initFiles() {
         const file = await api("/api/files", { method: "POST", body: fileForm(uploadInput) });
         setMessage(uploadMessage, `Uploaded ${file.originalName}.`, "ok");
         uploadForm.reset();
+        showChosenFile(uploadInput);
         tab = "mine";
         searchText = "";
         searchInput.value = "";
@@ -561,6 +571,8 @@ async function initFile() {
   deleteCard.hidden = false;
   await loadShares();
 
+  versionInput.addEventListener("change", () => showChosenFile(versionInput));
+
   versionForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const problem = checkChosenFile(versionInput);
@@ -577,6 +589,7 @@ async function initFile() {
         });
         setMessage(versionMessage, `Uploaded version ${result.versionNo}.`, "ok");
         versionForm.reset();
+        showChosenFile(versionInput);
         await loadVersions();
       } catch (err) {
         setMessage(versionMessage, errorText(err));
