@@ -6,6 +6,7 @@ const ALLOWED_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "jpg", "jpeg", "png"]
 const EMAIL_KEY = "cms-email";
 
 const ICONS = {
+  close: ["M6 6l12 12", "M18 6L6 18"],
   file: ["M6 3h8l5 5v13H6z", "M14 3v5h5"],
   download: ["M12 3v12", "M7 10l5 5 5-5", "M4 20h16"],
   upload: ["M12 16V4", "M7 9l5-5 5 5", "M4 20h16"],
@@ -153,9 +154,20 @@ function checkChosenFile(input) {
 }
 
 function showChosenFile(input) {
+  const file = input.files[0];
   const name = input.form.querySelector(".picker-name");
-  name.textContent = input.files.length > 0 ? input.files[0].name : "No file chosen";
-  name.title = input.files.length > 0 ? input.files[0].name : "";
+  name.textContent = file ? file.name : "No file chosen";
+  name.title = file ? file.name : "";
+  input.form.querySelector(".picker-clear").hidden = !file;
+}
+
+function setupPicker(input) {
+  input.addEventListener("change", () => showChosenFile(input));
+  input.form.querySelector(".picker-clear").addEventListener("click", () => {
+    input.value = "";
+    showChosenFile(input);
+    input.focus();
+  });
 }
 
 function fileForm(input) {
@@ -376,7 +388,7 @@ function initFiles() {
     loadList();
   });
 
-  uploadInput.addEventListener("change", () => showChosenFile(uploadInput));
+  setupPicker(uploadInput);
 
   uploadForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -571,7 +583,7 @@ async function initFile() {
   deleteCard.hidden = false;
   await loadShares();
 
-  versionInput.addEventListener("change", () => showChosenFile(versionInput));
+  setupPicker(versionInput);
 
   versionForm.addEventListener("submit", (event) => {
     event.preventDefault();

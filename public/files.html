@@ -21,16 +21,21 @@
 
   <main>
     <section class="card">
-      <h2>Upload a file</h2>
+      <div class="upload-title">
+        <h2>Upload a file</h2>
+        <span class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</span>
+      </div>
       <form id="upload-form" class="row upload-row">
         <div class="picker">
           <input id="upload-input" type="file" name="file" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png" required>
           <label for="upload-input" data-icon="file">Choose file</label>
+          <div class="picker-file" data-icon="file">
+            <span class="picker-name">No file chosen</span>
+            <button type="button" class="picker-clear" data-icon="close" aria-label="Remove chosen file" title="Remove chosen file" hidden></button>
+          </div>
         </div>
-        <span class="picker-name">No file chosen</span>
         <button type="submit" id="upload-btn" data-icon="upload">Upload</button>
       </form>
-      <p class="hint">pdf, docx, xlsx, pptx, jpg, jpeg or png, up to 10 MB.</p>
       <p class="message" id="upload-message" role="alert"></p>
     </section>
 
