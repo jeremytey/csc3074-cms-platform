@@ -14,6 +14,7 @@ import { requireAuth } from "./middleware/auth";
 import { errorHandler } from "./middleware/errors";
 import { originCheck } from "./middleware/originCheck";
 import { createRateLimiters } from "./middleware/rateLimit";
+import { servedBy } from "./middleware/servedBy";
 
 export function createApp(config: Config, storage: Storage) {
   const app = express();
@@ -27,6 +28,9 @@ export function createApp(config: Config, storage: Storage) {
     res.setHeader("X-Frame-Options", "DENY");
     next();
   });
+
+  // only switched on while test F11 runs
+  if (config.testServedByHeader) app.use(servedBy);
 
   // before the rate limits, the load balancer checks this often
   app.use(healthRouter);
