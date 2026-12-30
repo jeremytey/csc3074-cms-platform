@@ -457,6 +457,29 @@ table.list td.actions {
   color: #5b21b6;
 }
 
+.back-link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  height: 40px;
+  padding: 0 0.9rem;
+  border: 1px solid #1d4ed8;
+  border-radius: 4px;
+  background: #fff;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  background: #eff4ff;
+}
+
+.back-link:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
 .file-head {
   display: flex;
   justify-content: space-between;

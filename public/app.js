@@ -6,6 +6,7 @@ const ALLOWED_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "jpg", "jpeg", "png"]
 const EMAIL_KEY = "cms-email";
 
 const ICONS = {
+  back: ["M20 12H4", "M10 6l-6 6 6 6"],
   close: ["M6 6l12 12", "M18 6L6 18"],
   file: ["M6 3h8l5 5v13H6z", "M14 3v5h5"],
   download: ["M12 3v12", "M7 10l5 5 5-5", "M4 20h16"],
